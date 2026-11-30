@@ -1,0 +1,153 @@
+---
+title: "¿Qué pasa realmente cuando eliminas un archivo en Linux?"
+description: "Exploramos qué ocurre con la información después de eliminar un archivo y cuándo es posible recuperarlo."
+category: "Linux"
+cover: "/blog-section/eliminacion.png"
+draft: false
+publishedAt: "2026-11-29"
+keywords:
+  - Linux
+  - sistemas de archivos
+  - eliminar archivos en Linux
+  - recuperación de archivos
+  - almacenamiento Linux
+  - inodos
+---
+
+
+
+Cuando eliminamos un archivo en Linux, lo normal es pensar que su contenido desaparece del disco.
+
+Pero ¿qué ocurre realmente cuando ejecutamos `rm`? ¿La información se destruye o simplemente deja de estar disponible?
+
+La respuesta depende de cómo funciona el sistema de archivos y de la tecnología de almacenamiento que estamos utilizando.
+
+## ¿Cómo almacena Linux los archivos?
+
+Antes de entender cómo se elimina un archivo, necesitamos conocer cómo se organiza la información.
+
+En sistemas de archivos como ext4, cada archivo tiene asociado un **inodo**, una estructura que almacena información como sus permisos, propietario, tamaño y referencias a los bloques donde se encuentran sus datos.
+
+Los directorios, por otro lado, relacionan los nombres de los archivos con sus respectivos inodos.
+
+Esto significa que el nombre de un archivo y su contenido son cosas diferentes.
+
+De hecho, un mismo inodo puede estar asociado a varios nombres mediante enlaces duros (*hard links*).
+
+Esta separación es importante para entender qué sucede cuando eliminamos un archivo.
+
+## ¿Qué sucede cuando utilizamos rm?
+
+Cuando ejecutamos `rm`, el sistema elimina la entrada del directorio correspondiente al nombre del archivo.
+
+Si se elimina su último enlace y ningún proceso mantiene abierto el archivo, el sistema de archivos puede liberar los recursos asociados para reutilizarlos.
+
+Sin embargo, **liberar espacio no significa necesariamente sobrescribir los datos anteriores**.
+
+Para observar parte de este comportamiento, hagamos una prueba.
+
+## Hagamos un experimento
+
+Primero, crearemos un directorio de pruebas y un archivo de texto.
+
+```bash
+mkdir -p ~/stardust-borrado-demo
+cd ~/stardust-borrado-demo
+printf 'Hola Stardust\n' > ejemplo.txt
+```
+
+Ahora inspeccionaremos el archivo utilizando:
+
+```bash
+ls -li ejemplo.txt
+```
+
+El número que aparece al principio de la salida corresponde al inodo del archivo dentro de ese sistema de archivos.
+
+Finalmente, lo eliminaremos y revisaremos nuevamente el directorio:
+
+```bash
+rm ejemplo.txt
+ls -la
+```
+
+Como podemos observar, `ejemplo.txt` ya no aparece en el listado.
+
+<BlogFigure
+  src="/blog/eliminacion-archivo-terminal.png"
+  alt="Experimento en Fedora que muestra el inodo de un archivo antes de eliminarlo con rm"
+  caption="Figura 1. Consultamos el inodo de un archivo y comprobamos que su nombre desaparece del directorio después de ejecutar rm."
+/>
+
+Nuestro experimento demuestra que el archivo deja de estar disponible mediante su nombre original.
+
+Pero hay algo que estos comandos no pueden mostrarnos directamente: qué ocurrió con la información almacenada físicamente en el dispositivo.
+
+Para comprenderlo, debemos distinguir entre los HDD y los SSD.
+
+## ¿Qué sucede con los datos después de eliminarlos?
+
+### Eliminación de archivos en un HDD
+
+Los discos duros tradicionales (HDD) almacenan información magnéticamente sobre platos giratorios.
+
+Cuando el sistema de archivos libera los bloques asociados a un archivo, estos quedan disponibles para almacenar nuevos datos.
+
+Sin embargo, la información anterior puede permanecer físicamente en el disco hasta que sea sobrescrita.
+
+Esto explica por qué algunas herramientas especializadas pueden recuperar archivos eliminados.
+
+La recuperación no está garantizada. Depende, entre otros factores, del estado de los bloques y de los metadatos que todavía puedan recuperarse.
+
+### ¿Qué cambia cuando utilizamos un SSD?
+
+Los SSD almacenan información en memoria flash y utilizan controladores que administran internamente dónde se escriben los datos.
+
+A diferencia de los HDD, las direcciones lógicas utilizadas por el sistema operativo no corresponden necesariamente a ubicaciones físicas permanentes.
+
+Además, los SSD pueden utilizar un mecanismo llamado **TRIM**.
+
+### ¿Qué es TRIM?
+
+TRIM permite que el sistema operativo informe al dispositivo qué bloques ya no contienen información que necesite conservar.
+
+Esto ayuda al controlador del SSD a gestionar su espacio disponible y optimizar futuras operaciones de escritura.
+
+En Linux, estas operaciones pueden realizarse durante la liberación de bloques o posteriormente mediante herramientas como `fstrim`, dependiendo de la configuración del sistema.
+
+Sin embargo, TRIM no garantiza que la información se destruya físicamente en el instante en que eliminamos un archivo.
+
+Su procesamiento y sus efectos dependen del dispositivo, del sistema de archivos y de la configuración utilizada.
+
+> Eliminar un archivo, liberar sus bloques y borrar físicamente sus datos son operaciones diferentes.
+
+## Entonces, ¿es posible recuperar un archivo eliminado?
+
+La respuesta es: **depende del dispositivo y de lo que haya ocurrido después de eliminarlo**.
+
+En los HDD, parte de la información podría continuar disponible hasta que sea sobrescrita.
+
+En los SSD, TRIM y los mecanismos internos de administración de memoria pueden complicar considerablemente su recuperación.
+
+En ambos casos, continuar escribiendo información en el dispositivo puede reducir las posibilidades de recuperar un archivo.
+
+Por eso, si eliminamos accidentalmente información importante, lo recomendable es detener las escrituras sobre la unidad y evaluar las opciones de recuperación antes de continuar utilizándola.
+
+## Conclusión
+
+Cuando ejecutamos `rm` en Linux, no necesariamente estamos destruyendo físicamente el contenido de un archivo.
+
+El sistema de archivos elimina una referencia y, cuando corresponde, libera los recursos asociados para que puedan reutilizarse.
+
+Lo que sucede después depende del sistema de archivos, del dispositivo de almacenamiento y de las operaciones que se realicen posteriormente.
+
+La próxima vez que eliminemos un archivo, vale la pena recordar algo: **que deje de aparecer en nuestro directorio no significa que todos sus datos hayan desaparecido físicamente**.
+
+## Referencias
+
+Para profundizar en el funcionamiento de los sistemas de archivos y la eliminación de datos, puedes consultar la documentación técnica:
+
+- [Linux Manual: unlink(2)](https://man7.org/linux/man-pages/man2/unlink.2.html). Explica cómo se elimina una referencia a un archivo y qué sucede cuando todavía existen procesos utilizándolo.
+- [Linux Kernel: ext4 Inodes](https://docs.kernel.org/filesystems/ext4/inodes.html). Documentación sobre la estructura de los inodos.
+- [Linux Kernel: ext4 Directory Entries](https://kernel.org/doc/html/latest/filesystems/ext4/directory.html). Explica cómo los directorios relacionan nombres de archivos con inodos.
+- [Linux Manual: fstrim(8)](https://man7.org/linux/man-pages/man8/fstrim.8.html). Documentación sobre las operaciones de descarte de bloques.
